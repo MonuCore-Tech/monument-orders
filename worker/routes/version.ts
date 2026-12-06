@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { compareVersions } from "../../scripts/update-plan.mjs";
+import { isLocalHost, parseGithubRepo, UPDATE_WORKFLOW_PATH } from "../../shared/githubRepo";
 import versionInfo from "../../version.json";
 import { requireOwner, requireUser } from "../middleware";
 import { now, type AppEnv } from "../types";
@@ -46,6 +47,42 @@ async function latestRelease(db: D1Database, repo: string): Promise<Release> {
   return release;
 }
 
+// Switching on automatic updates. The Deploy button copies the app without
+// its .github folder, so the daily update file is missing until the shop adds
+// it. The Owner tells us where their copy lives; we check GitHub for the file
+// (at most every 10 minutes) and stop asking once it's there.
+const RECHECK_MS = 10 * 60 * 1000;
+type UpdatesSetup = { state: "hidden" | "needs-address" | "needs-file"; shopRepo: string | null };
+
+async function hasUpdateFile(db: D1Database, repo: string): Promise<boolean> {
+  const cacheKey = `workflow-check:${repo}`;
+  const cached = await kvGet(db, cacheKey);
+  if (cached && Date.now() - Date.parse(cached.updated_at) < RECHECK_MS) return cached.value === "found";
+  let found = false;
+  try {
+    const res = await fetch(`https://raw.githubusercontent.com/${repo}/HEAD/${UPDATE_WORKFLOW_PATH}`, {
+      headers: { "user-agent": "monument-orders" },
+    });
+    found = res.ok;
+  } catch {
+    // GitHub unreachable: ask again later
+  }
+  await kvSet(db, cacheKey, found ? "found" : "missing");
+  return found;
+}
+
+async function updatesSetup(db: D1Database, hostname: string): Promise<UpdatesSetup> {
+  if (isLocalHost(hostname)) return { state: "hidden", shopRepo: null };
+  if ((await kvGet(db, "updates-setup-done"))?.value) return { state: "hidden", shopRepo: null };
+  const shopRepo = (await kvGet(db, "shop-repo"))?.value ?? null;
+  if (!shopRepo) return { state: "needs-address", shopRepo: null };
+  if (await hasUpdateFile(db, shopRepo)) {
+    await kvSet(db, "updates-setup-done", "found");
+    return { state: "hidden", shopRepo };
+  }
+  return { state: "needs-file", shopRepo };
+}
+
 const version = new Hono<AppEnv>();
 version.use("*", requireUser, requireOwner);
 
@@ -80,9 +117,25 @@ version.get("/", async (c) => {
     needsAttention,
     justUpdatedTo,
     originalRepo: known ? repo : null,
+    updatesSetup: await updatesSetup(db, new URL(c.req.url).hostname),
     // The shop's own copy on GitHub isn't known to the app, so the notice explains where to look.
     actionsUrl: null,
   });
+});
+
+version.put("/shop-repo", async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as { address?: unknown };
+  const repo = typeof body.address === "string" ? parseGithubRepo(body.address) : null;
+  if (!repo) {
+    return c.json({ error: "That doesn't look like a GitHub address. Copy it from your browser; it looks like github.com/your-name/monument-orders." }, 400);
+  }
+  await kvSet(c.env.DB, "shop-repo", repo);
+  return c.json({ shopRepo: repo });
+});
+
+version.post("/updates-setup-done", async (c) => {
+  await kvSet(c.env.DB, "updates-setup-done", "owner");
+  return c.json({ ok: true });
 });
 
 export default version;

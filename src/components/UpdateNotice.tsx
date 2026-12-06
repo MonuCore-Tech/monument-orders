@@ -1,4 +1,5 @@
 import { useApi } from "../api";
+import TurnOnUpdates, { type UpdatesSetup } from "./TurnOnUpdates";
 
 type VersionInfo = {
   current: string;
@@ -8,14 +9,24 @@ type VersionInfo = {
   needsAttention: boolean;
   justUpdatedTo: string | null;
   originalRepo: string | null;
+  updatesSetup?: UpdatesSetup;
 };
 
 const README_UPDATES = "#updates";
 
 /** Owner-only note on the dashboard about new versions. */
 export default function UpdateNotice() {
-  const { data } = useApi<VersionInfo>("/version");
+  const { data, reload } = useApi<VersionInfo>("/version");
   if (!data) return null;
+  return (
+    <>
+      {data.updatesSetup && <TurnOnUpdates setup={data.updatesSetup} onChange={reload} />}
+      <VersionNote data={data} />
+    </>
+  );
+}
+
+function VersionNote({ data }: { data: VersionInfo }) {
   const readme = data.originalRepo ? `https://github.com/${data.originalRepo}${README_UPDATES}` : null;
 
   if (data.updateAvailable && data.needsAttention) {
