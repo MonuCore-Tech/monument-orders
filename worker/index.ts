@@ -8,6 +8,7 @@ import customersRoutes from "./routes/customers";
 import dashboardRoutes from "./routes/dashboard";
 import ordersRoutes, { payments as paymentsRoutes } from "./routes/orders";
 import usersRoutes from "./routes/users";
+import versionRoutes from "./routes/version";
 import type { AppEnv } from "./types";
 
 export type { Env } from "./env";
@@ -29,6 +30,7 @@ api.route("/orders", orderAttachments);
 api.route("/attachments", attachmentsRoutes);
 api.route("/payments", paymentsRoutes);
 api.route("/dashboard", dashboardRoutes);
+api.route("/version", versionRoutes);
 api.route("/", backupRoutes);
 
 api.notFound((c) => c.json({ error: "Not found." }, 404));

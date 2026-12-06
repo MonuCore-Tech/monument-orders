@@ -10,7 +10,7 @@ export default defineConfig({
         main: "./worker/index.ts",
         wrangler: { configPath: "./wrangler.jsonc" },
         miniflare: {
-          bindings: { SETUP_CODE: "test-setup-code", TEST_MIGRATIONS: migrations },
+          bindings: { SETUP_CODE: "test-setup-code", UPDATE_REPO: "example-owner/monument-orders", TEST_MIGRATIONS: migrations },
         },
       };
     }),

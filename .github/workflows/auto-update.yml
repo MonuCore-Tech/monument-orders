@@ -1,0 +1,93 @@
+# Auto update: once a day, brings in the newest release of the original
+# Monument Orders project. Your own changes are kept. When this pushes,
+# Cloudflare rebuilds and redeploys the app by itself.
+#
+# Turn it off: GitHub → your repository → Settings → Secrets and variables →
+# Actions → Variables → New repository variable: AUTO_UPDATE = off
+# Run it now: Actions tab → Auto update → Run workflow.
+name: Auto update
+
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: auto-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    if: vars.AUTO_UPDATE != 'off'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Skip on the original project
+        id: guard
+        run: |
+          ORIGINAL=$(node -p "require('./version.json').repo")
+          if [ "$ORIGINAL" = "$GITHUB_REPOSITORY" ]; then
+            echo "This is the original project; nothing to update."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Bring in the newest release
+        id: update
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPDATE_REPORT: ${{ runner.temp }}/update-report.md
+        run: |
+          set +e
+          node scripts/apply-update.mjs
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Save and publish the update
+        if: steps.update.outputs.status == 'updated'
+        env:
+          VERSION: ${{ steps.update.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Update to version $VERSION"
+          git push
+
+      - name: Ask for help with the workflow file
+        if: steps.update.outputs.workflow_changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPORT: ${{ runner.temp }}/update-report.md
+        run: |
+          TITLE="Copy the new GitHub workflow by hand"
+          if [ -z "$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[].number')" ]; then
+            gh issue create --title "$TITLE" --body-file "$REPORT"
+          fi
+
+      - name: Update needs attention
+        if: steps.update.outputs.status == 'conflict'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPORT: ${{ runner.temp }}/update-report.md
+        run: |
+          TITLE="Update needs attention"
+          if [ -z "$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[].number')" ]; then
+            gh issue create --title "$TITLE" --body-file "$REPORT"
+          fi
+          echo "The update needs a person. See the issue \"$TITLE\"."
+          exit 1
+
+      - name: Report an unexpected failure
+        if: steps.update.outputs.status == 'error'
+        run: |
+          echo "The update couldn't run. See the log above."
+          exit 1

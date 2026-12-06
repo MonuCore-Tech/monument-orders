@@ -4,4 +4,6 @@ export type Env = {
   FILES: KVNamespace;
   SETUP_CODE: string;
   ASSETS: Fetcher;
+  /** Optional: where to look for new versions, instead of `repo` in version.json (used by tests). */
+  UPDATE_REPO?: string;
 };

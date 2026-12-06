@@ -154,3 +154,10 @@ export const activity = sqliteTable(
   },
   (t) => [index("activity_order_idx").on(t.order_id, t.at)],
 );
+
+/** Small settings and cached values (for example, the latest release info). */
+export const kv = sqliteTable("kv", {
+  key: text("key").primaryKey(),
+  value: text("value"),
+  updated_at: text("updated_at").notNull(),
+});
