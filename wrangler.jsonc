@@ -1,0 +1,29 @@
+// Cloudflare settings for Monument Orders.
+// Keep the names below as they are: Cloudflare finds (or creates) the database
+// and file storage by name, so no account-specific IDs live in this file and
+// automatic updates never have to touch it.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "monument-orders",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "assets": {
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "monument-orders-db",
+      "migrations_dir": "drizzle"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "FILES",
+      "bucket_name": "monument-orders-files"
+    }
+  ]
+}
