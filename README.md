@@ -37,8 +37,9 @@ before? Follow [docs/SETUP-YOUR-STACK.md](docs/SETUP-YOUR-STACK.md) step by step
    [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/OWNER/monument-orders)
 
 2. Log in to Cloudflare and connect your GitHub account when it asks.
-3. It shows a box called **SETUP_CODE**. Make up a code, like
-   `maple-granite-river-42`, type it in, and **write it down**. The setup code
+3. It shows a box called **SETUP_CODE**. Make up a code of at least 12
+   characters, like `maple-granite-river-42`, type it in, and **write it
+   down**. The setup code
    is how you prove the shop is yours the first time you open it, and how you
    get back in if the Owner forgets their password.
 4. Press **Create and deploy** and wait a minute or two.
@@ -193,6 +194,10 @@ Lost the setup code too?
 
 Staff who forget their password: the Owner sets a new one on the **Users** page.
 
+After 10 wrong tries, a login (or the setup code) is locked for 15 minutes.
+If that keeps happening when nobody in the shop is guessing, someone may be
+trying to get in: change the setup code (above) and use long passwords.
+
 ## Custom domain
 
 Want `orders.yourshop.com` instead of the `.workers.dev` address? Your shop's
@@ -209,6 +214,9 @@ Settings → **Domains & Routes** → Add → **Custom domain** → type
 3. In the new online shop: **Backup** → **Restore from a backup** → choose
    the file. It's an empty shop, so it won't ask you to confirm.
 4. Log in again with your old logins. Everything is there.
+
+Restoring also brings back the backup's order numbering, so the next new
+order continues from the last number in the backup.
 
 Cloudflare's free plan saves up to 1,000 files a day. If your backup has more
 attached files than that, run the restore again the next day to finish.

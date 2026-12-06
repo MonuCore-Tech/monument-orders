@@ -21,7 +21,8 @@
     "backup:local": "node scripts/backup-local.mjs",
     "update": "node scripts/update-local.mjs",
     "db:generate": "drizzle-kit generate",
-    "size": "node scripts/bundle-size.mjs"
+    "size": "node scripts/bundle-size.mjs",
+    "check:release": "node scripts/check-release.mjs"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
@@ -54,7 +55,7 @@
   "cloudflare": {
     "bindings": {
       "SETUP_CODE": {
-        "description": "Make up a code (for example maple-granite-river-42) and write it down. You need it to set up your shop the first time, and to reset the Owner password if it is ever forgotten."
+        "description": "Make up a code of at least 12 characters (for example maple-granite-river-42) and write it down. You need it to set up your shop the first time, and to reset the Owner password if it is ever forgotten."
       }
     }
   }

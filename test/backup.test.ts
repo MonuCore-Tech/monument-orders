@@ -1,7 +1,7 @@
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { BACKUP_TABLES, backupFilename, buildBackupZip, readBackupZip, type BackupData } from "../shared/backup";
-import { api, json, shopWithStaff } from "./helpers";
+import { api, json, login, shopWithStaff } from "./helpers";
 
 async function snapshot() {
   const out: Record<string, unknown[]> = {};
@@ -134,5 +134,31 @@ describe("backup and restore", () => {
 describe("backup routes don't leak onto other paths", () => {
   it("an unknown API path is a plain 404", async () => {
     expect((await api("/api/no-such-thing")).status).toBe(404);
+  });
+});
+
+describe("restoring a backup from an older version", () => {
+  it("fills columns the old backup didn't have with their defaults", async () => {
+    // Earlier restores ended every session, so log in again.
+    const owner = await login("owner@example.com", "owner-pass-123");
+    const staff = owner;
+    const cust = await json<{ id: string }>(await api("/api/customers", { cookie: staff, body: { name: "Old Format Sample" } }));
+    await api("/api/orders", { cookie: staff, body: { customer_id: cust.id, product_type: "Vase", total_cents: 5000 } });
+    const data = await json<BackupData>(await api("/api/backup/data", { cookie: owner }));
+    for (const o of data.tables.orders) delete o.cemetery_approval; // pretend this column came later
+    const res = await api("/api/restore", { cookie: owner, body: { confirm: "REPLACE", data } });
+    expect(res.status).toBe(200);
+    const rows = (await env.DB.prepare("SELECT DISTINCT cemetery_approval AS a FROM orders").all<{ a: string }>()).results;
+    expect(rows).toEqual([{ a: "not_needed" }]);
+  });
+
+  it("skips a file that's already saved (a restore finished on a second day)", async () => {
+    const res = await api("/api/login", { body: { email: "owner@example.com", password: "owner-pass-123" } });
+    const owner = /mo_session=[^;]*/.exec(res.headers.get("set-cookie") ?? "")![0];
+    const key = "orders/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222-x.pdf";
+    const put = () =>
+      SELF.fetch(`http://shop.test/api/restore/file?key=${encodeURIComponent(key)}`, { method: "PUT", headers: { cookie: owner }, body: "same bytes" });
+    expect(await (await put()).json()).toEqual({ ok: true });
+    expect(await (await put()).json()).toEqual({ ok: true, skipped: true });
   });
 });

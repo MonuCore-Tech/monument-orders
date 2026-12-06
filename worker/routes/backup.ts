@@ -88,9 +88,16 @@ backup.post("/restore", async (c) => {
     const rows = checkRows(data.tables[t]);
     if (!rows.length) continue;
     // Column names come from the database itself, never from the file.
-    const { results: cols } = await db.prepare(`PRAGMA table_info("${t}")`).all<{ name: string }>();
+    const { results: cols } = await db.prepare(`PRAGMA table_info("${t}")`).all<{ name: string; dflt_value: string | null }>();
     const names = cols.map((col) => `"${col.name}"`).join(", ");
-    const values = cols.map((col) => `json_extract(value, '$."${col.name}"')`).join(", ");
+    // A backup from an older version may lack newer columns: use their defaults.
+    const values = cols
+      .map((col) =>
+        col.dflt_value === null
+          ? `json_extract(value, '$."${col.name}"')`
+          : `CASE WHEN json_type(value, '$."${col.name}"') IS NULL THEN ${col.dflt_value} ELSE json_extract(value, '$."${col.name}"') END`,
+      )
+      .join(", ");
     for (const chunk of chunkRows(rows)) {
       statements.push(db.prepare(`INSERT INTO "${t}" (${names}) SELECT ${values} FROM json_each(?)`).bind(chunk));
     }
@@ -132,7 +139,24 @@ backup.put("/restore/file", async (c) => {
   if (!FILE_KEY.test(key)) return c.json({ error: "That file name isn't from a backup." }, 400);
   const bytes = await c.req.arrayBuffer();
   if (bytes.byteLength > MAX_FILE_BYTES) return c.json({ error: "File is over 20 MB" }, 413);
-  await c.env.FILES.put(key, bytes);
+  // Already saved by an earlier, unfinished restore? Skip it: the free plan
+  // allows only 1,000 file saves a day, so a big restore may take two days.
+  const existing = await c.env.FILES.get(key, "arrayBuffer");
+  if (existing && existing.byteLength === bytes.byteLength) return c.json({ ok: true, skipped: true });
+  try {
+    await c.env.FILES.put(key, bytes);
+  } catch (e) {
+    if (/limit/i.test(String((e as Error)?.message))) {
+      return c.json(
+        {
+          error:
+            "Cloudflare's free plan saves up to 1,000 files a day, and today's are used up. Run the restore again tomorrow with the same file: files already saved are skipped.",
+        },
+        429,
+      );
+    }
+    throw e;
+  }
   return c.json({ ok: true });
 });
 

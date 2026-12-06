@@ -18,6 +18,8 @@ const CUSTOMER_FIELDS = [
   ["notes", "Notes"],
 ] as const;
 
+const DECEASED_COLUMNS = ["name", "birth_date", "death_date", "cemetery_name", "cemetery_city", "cemetery_section_lot"] as const;
+
 type DeceasedInput = {
   id: string | null;
   name: string;
@@ -68,7 +70,7 @@ customers.get("/", async (c) => {
     const like = likePattern(q);
     const parts = [
       "c.name LIKE ? ESCAPE '\\'",
-      "EXISTS (SELECT 1 FROM deceased d WHERE d.customer_id = c.id AND d.name LIKE ? ESCAPE '\\')",
+      "EXISTS (SELECT 1 FROM deceased d WHERE d.customer_id = c.id AND d.deleted_at IS NULL AND d.name LIKE ? ESCAPE '\\')",
     ];
     params.push(like, like);
     const digits = q.replace(/\D/g, "");
@@ -81,7 +83,7 @@ customers.get("/", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT c.id, c.name, c.phone, c.email, c.deleted_at,
             (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id AND o.deleted_at IS NULL) AS order_count,
-            (SELECT GROUP_CONCAT(d.name, ', ') FROM deceased d WHERE d.customer_id = c.id) AS deceased_names
+            (SELECT GROUP_CONCAT(d.name, ', ') FROM deceased d WHERE d.customer_id = c.id AND d.deleted_at IS NULL) AS deceased_names
        FROM customers c
       WHERE ${where.join(" AND ")}
       ORDER BY c.name COLLATE NOCASE
@@ -135,7 +137,7 @@ customers.get("/:id", async (c) => {
   const customer = await loadCustomer(db, id, c.get("user").role === "owner");
   if (!customer) return c.json({ error: "That customer wasn't found." }, 404);
   const [deceased, orders] = await Promise.all([
-    db.prepare("SELECT * FROM deceased WHERE customer_id = ? ORDER BY rowid").bind(id).all(),
+    db.prepare("SELECT * FROM deceased WHERE customer_id = ? AND deleted_at IS NULL ORDER BY rowid").bind(id).all(),
     db
       .prepare(
         `SELECT o.id, o.number, o.status, o.product_type, o.order_date, o.total_cents, ${BALANCE_SQL} AS balance_cents,
@@ -172,40 +174,55 @@ customers.patch("/:id", async (c) => {
     }
   }
 
-  if (has(body, "deceased")) {
-    const list = readDeceased(body.deceased);
+  // People who passed. Entries with an id change only the fields sent; entries
+  // without an id are added. Nobody is removed just by being left out of the
+  // list (so an out-of-date form can't drop someone another person added).
+  // Removing someone is Owner-only and soft (`remove_deceased: [ids]`).
+  const personChanges: { name: string; field: string; old: string | null; new: string | null }[] = [];
+  if (has(body, "deceased") || has(body, "remove_deceased")) {
     const { results: existing } = await db
-      .prepare("SELECT id, name FROM deceased WHERE customer_id = ?")
+      .prepare("SELECT * FROM deceased WHERE customer_id = ? AND deleted_at IS NULL")
       .bind(id)
-      .all<{ id: string; name: string }>();
-    const keep = new Set(list.map((d) => d.id).filter(Boolean));
-    for (const d of list) {
-      if (d.id) {
-        if (!existing.some((e) => e.id === d.id)) throw new HttpError(400, "One of those people isn't on this customer.");
-        writes.push(
-          db
-            .prepare(
-              `UPDATE deceased SET name = ?, birth_date = ?, death_date = ?, cemetery_name = ?, cemetery_city = ?, cemetery_section_lot = ?
-                WHERE id = ? AND customer_id = ?`,
-            )
-            .bind(d.name, d.birth_date, d.death_date, d.cemetery_name, d.cemetery_city, d.cemetery_section_lot, d.id, id),
-        );
-      } else {
-        writes.push(insertDeceased(db, id, d));
+      .all<Record<string, string | null> & { id: string; name: string }>();
+    const raw = body.deceased ?? [];
+    if (!Array.isArray(raw)) throw new HttpError(400, "The list of people who passed is not right.");
+    for (const item of raw) {
+      if (!item || typeof item !== "object") throw new HttpError(400, "The list of people who passed is not right.");
+      const d = item as Record<string, unknown>;
+      const personId = optStr(d, "id");
+      if (!personId) {
+        const [p] = readDeceased([d]);
+        writes.push(insertDeceased(db, id, p));
+        personChanges.push({ name: p.name, field: "deceased", old: null, new: p.name });
+        continue;
+      }
+      const row = existing.find((e) => e.id === personId);
+      if (!row) throw new HttpError(400, "One of those people isn't on this customer.");
+      const [full] = readDeceased([{ ...row, ...d }]);
+      for (const col of DECEASED_COLUMNS) {
+        if (!has(d, col) || full[col] === row[col]) continue;
+        personChanges.push({ name: full.name, field: `deceased_${col}`, old: row[col], new: full[col] });
+        writes.push(db.prepare(`UPDATE deceased SET ${col} = ? WHERE id = ?`).bind(full[col], personId));
       }
     }
-    for (const e of existing) {
-      if (keep.has(e.id)) continue;
-      const used = await db.prepare("SELECT number FROM orders WHERE deceased_id = ? LIMIT 1").bind(e.id).first<{ number: string }>();
-      if (used) {
-        throw new HttpError(409, `Order ${used.number} is for ${e.name}. Change that order first, then remove them.`);
-      }
-      writes.push(db.prepare("DELETE FROM deceased WHERE id = ?").bind(e.id));
+    const removals = body.remove_deceased ?? [];
+    if (!Array.isArray(removals)) throw new HttpError(400, "The list of people to remove is not right.");
+    if (removals.length && user.role !== "owner") return c.json({ error: "Only the owner can remove someone." }, 403);
+    for (const rid of removals) {
+      const row = existing.find((e) => e.id === rid);
+      if (!row) continue;
+      const used = await db
+        .prepare("SELECT number FROM orders WHERE deceased_id = ? AND deleted_at IS NULL LIMIT 1")
+        .bind(rid)
+        .first<{ number: string }>();
+      if (used) throw new HttpError(409, `Order ${used.number} is for ${row.name}. Change that order first, then remove them.`);
+      writes.push(db.prepare("UPDATE deceased SET deleted_at = ? WHERE id = ?").bind(now(), rid));
+      personChanges.push({ name: row.name, field: "deceased", old: row.name, new: null });
     }
   }
 
   // Customer changes also show up in the log of each of their orders.
-  if (changes.length) {
+  if (changes.length || personChanges.length) {
     const { results: orderIds } = await db
       .prepare("SELECT id FROM orders WHERE customer_id = ? AND deleted_at IS NULL")
       .bind(id)
@@ -214,6 +231,11 @@ customers.patch("/:id", async (c) => {
       for (const ch of changes) {
         writes.push(
           activityStatement(db, { orderId: o.id, userId: user.id, kind: "field", field: `customer_${ch.field}`, oldValue: ch.old, newValue: ch.new }),
+        );
+      }
+      for (const ch of personChanges) {
+        writes.push(
+          activityStatement(db, { orderId: o.id, userId: user.id, kind: "field", field: ch.field, oldValue: ch.old, newValue: ch.new, note: ch.name }),
         );
       }
     }

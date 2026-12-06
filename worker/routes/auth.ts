@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { isValidTimezone } from "../../shared/orderNumber";
-import { clearFailures, isLocked, LOCKED_MESSAGE, recordFailure, SETUP_CODE_KEY } from "../auth/lockout";
+import { claimAttempt, clearFailures, LOCKED_MESSAGE, SETUP_CODE_KEY } from "../auth/lockout";
 import { hashPassword, MIN_PASSWORD_LENGTH, PBKDF2_ITERATIONS, secretsEqual, verifyPassword } from "../auth/password";
 import { createSession, deleteUserSessions, endSession } from "../auth/session";
 import { HttpError, requireUser } from "../middleware";
@@ -17,17 +17,25 @@ export function checkPassword(pw: unknown): string {
   return pw;
 }
 
-/** Checks the setup code, counting wrong guesses toward a 15-minute lock. */
+/** A short setup code could be guessed, and it can reset the Owner password. */
+export const MIN_SETUP_CODE_LENGTH = 12;
+
+/** Checks the setup code. Every try counts toward a 15-minute lock after 10. */
 async function checkSetupCode(db: D1Database, envCode: string | undefined, given: unknown) {
   if (!envCode || envCode.trim() === "") {
     throw new HttpError(
       500,
-      "This shop has no setup code yet. Set SETUP_CODE in Cloudflare (Settings → Variables and Secrets), or run `npm start` on a local install.",
+      "This shop has no setup code yet. Set SETUP_CODE in Cloudflare (Workers & Pages → monument-orders → Settings → Variables and Secrets), or run `npm start` on a shop computer.",
     );
   }
-  if (await isLocked(db, SETUP_CODE_KEY)) throw new HttpError(429, LOCKED_MESSAGE);
+  if (envCode.trim().length < MIN_SETUP_CODE_LENGTH) {
+    throw new HttpError(
+      500,
+      `This shop's setup code is too short to be safe (it needs at least ${MIN_SETUP_CODE_LENGTH} characters, like maple-granite-river-42). Change SETUP_CODE in Cloudflare (Workers & Pages → monument-orders → Settings → Variables and Secrets), then try again.`,
+    );
+  }
+  if (!(await claimAttempt(db, SETUP_CODE_KEY))) throw new HttpError(429, LOCKED_MESSAGE);
   if (typeof given !== "string" || !(await secretsEqual(given.trim(), envCode.trim()))) {
-    await recordFailure(db, SETUP_CODE_KEY);
     throw new HttpError(403, "That setup code isn't right.");
   }
 }
@@ -93,7 +101,7 @@ auth.post("/login", async (c) => {
   const email = normalizeEmail(typeof body.email === "string" ? body.email : "");
   const password = typeof body.password === "string" ? body.password : "";
   if (!email || !password) return c.json({ error: "Enter your email and password." }, 400);
-  if (await isLocked(db, email)) return c.json({ error: LOCKED_MESSAGE }, 429);
+  if (!(await claimAttempt(db, email))) return c.json({ error: LOCKED_MESSAGE }, 429);
 
   const user = await db
     .prepare(
@@ -107,10 +115,7 @@ auth.post("/login", async (c) => {
   } else {
     await hashPassword(password); // same work either way, so timing doesn't reveal which emails exist
   }
-  if (!ok || !user) {
-    await recordFailure(db, email);
-    return c.json({ error: "Wrong email or password." }, 401);
-  }
+  if (!ok || !user) return c.json({ error: "Wrong email or password." }, 401);
   if (user.disabled) {
     return c.json({ error: "This login has been turned off. Ask the shop owner." }, 401);
   }

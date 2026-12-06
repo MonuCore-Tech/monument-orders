@@ -31,7 +31,8 @@ Allow about 15 minutes the first time.
    lets Cloudflare make your own copy of the app in your GitHub account and
    republish the app whenever that copy changes (for example, automatic
    updates).
-4. **SETUP_CODE:** make up a code, like `maple-granite-river-42`. Type it in
+4. **SETUP_CODE:** make up a code of at least 12 characters, like
+   `maple-granite-river-42`. Type it in
    and **write it down** somewhere safe. You'll need it in a minute, and again
    if you ever forget the Owner password.
 5. Leave everything else as it is and press **Create and deploy**.

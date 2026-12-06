@@ -1,0 +1,1 @@
+ALTER TABLE `deceased` ADD `deleted_at` text;

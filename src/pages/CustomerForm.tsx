@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { api, type Customer, type Deceased } from "../api";
 import { ErrorBox, Field, PageTitle, useAction } from "../components/ui";
+import { useMe } from "../session";
 
 type DeceasedDraft = Partial<Deceased> & { key: number; name: string };
 
@@ -23,6 +24,7 @@ export default function CustomerForm({
   onCancel?: () => void;
 }) {
   const navigate = useNavigate();
+  const me = useMe();
   const { busy, error, run } = useAction();
   const [people, setPeople] = useState<DeceasedDraft[]>(() =>
     existingDeceased?.length ? existingDeceased.map((d) => ({ ...d, key: nextKey++ })) : existing ? [] : [blankDeceased()],
@@ -35,24 +37,30 @@ export default function CustomerForm({
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const body = {
-      name: f.get("name"),
-      phone: f.get("phone"),
-      email: f.get("email"),
-      address: f.get("address"),
-      notes: f.get("notes"),
-      deceased: people
-        .filter((p) => p.name.trim() || p.id)
-        .map((p) => ({
-          id: p.id,
-          name: p.name,
-          birth_date: p.birth_date || null,
-          death_date: p.death_date || null,
-          cemetery_name: p.cemetery_name || null,
-          cemetery_city: p.cemetery_city || null,
-          cemetery_section_lot: p.cemetery_section_lot || null,
-        })),
-    };
+    const fields = ["name", "phone", "email", "address", "notes"] as const;
+    const cols = ["name", "birth_date", "death_date", "cemetery_name", "cemetery_city", "cemetery_section_lot"] as const;
+    const clean = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+    // When editing, send only what changed, so two people editing at once
+    // don't undo each other's work.
+    const body: Record<string, unknown> = {};
+    for (const k of fields) {
+      const v = clean(f.get(k));
+      if (!existing || v !== (existing[k] ?? null)) body[k] = v ?? "";
+    }
+    const deceased: Record<string, unknown>[] = [];
+    for (const p of people) {
+      if (!p.id) {
+        if (p.name.trim()) deceased.push(Object.fromEntries(cols.map((c) => [c, clean(p[c])])));
+        continue;
+      }
+      const orig = existingDeceased?.find((d) => d.id === p.id);
+      const changed: Record<string, unknown> = {};
+      for (const c of cols) if (clean(p[c]) !== (orig?.[c] ?? null)) changed[c] = clean(p[c]);
+      if (Object.keys(changed).length) deceased.push({ id: p.id, ...changed });
+    }
+    if (deceased.length) body.deceased = deceased;
+    const removed = (existingDeceased ?? []).filter((d) => !people.some((p) => p.id === d.id)).map((d) => d.id);
+    if (removed.length) body.remove_deceased = removed;
     void run(async () => {
       if (existing) {
         await api(`/customers/${existing.id}`, { method: "PATCH", body });
@@ -120,9 +128,11 @@ export default function CustomerForm({
                 </Field>
               </div>
             </div>
-            <button type="button" className="link-button" onClick={() => setPeople((l) => l.filter((x) => x.key !== p.key))}>
-              Remove this person
-            </button>
+            {(!p.id || me.role === "owner") && (
+              <button type="button" className="link-button" onClick={() => setPeople((l) => l.filter((x) => x.key !== p.key))}>
+                Remove this person
+              </button>
+            )}
           </fieldset>
         ))}
         <button type="button" onClick={() => setPeople((l) => [...l, blankDeceased()])}>

@@ -133,3 +133,13 @@ describe("requests from other websites", () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe("guessing many at once", () => {
+  it("parallel wrong logins can't get past 10 tries", async () => {
+    const email = "parallel@example.com";
+    const results = await Promise.all(Array.from({ length: 25 }, () => api("/api/login", { body: { email, password: "nope-nope-nope" } })));
+    const counts = results.reduce<Record<number, number>>((m, r) => ((m[r.status] = (m[r.status] ?? 0) + 1), m), {});
+    expect(counts[401]).toBeLessThanOrEqual(10);
+    expect(counts[429]).toBeGreaterThanOrEqual(15);
+  });
+});

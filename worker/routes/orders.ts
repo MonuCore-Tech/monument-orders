@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { APPROVAL_LABELS, PAYMENT_METHOD_LABELS, PRODUCT_TYPES, type Approval, type PaymentMethod } from "../../shared/labels";
 import { balanceCents, formatCents, paidCents } from "../../shared/money";
 import { formatOrderNumber, isIsoDate, todayInTimezone, yearInTimezone } from "../../shared/orderNumber";
-import { FIRST_STATUS, findStatus, statusLabel } from "../../shared/statuses";
+import { FIRST_STATUS, findStatus, STATUSES, statusLabel } from "../../shared/statuses";
 import { activityStatement, getActivity } from "../activity";
 import { HttpError, requireOwner, requireUser } from "../middleware";
 import { BALANCE_SQL, getShop, likePattern } from "../shop";
@@ -90,7 +90,7 @@ async function checkDeceased(db: D1Database, id: unknown, customerId: string): P
   if (id === null || id === undefined || id === "") return null;
   if (typeof id !== "string") throw new HttpError(400, "Pick who the stone is for.");
   const row = await db
-    .prepare("SELECT id, name FROM deceased WHERE id = ? AND customer_id = ?")
+    .prepare("SELECT id, name FROM deceased WHERE id = ? AND customer_id = ? AND deleted_at IS NULL")
     .bind(id, customerId)
     .first<{ id: string; name: string }>();
   if (!row) throw new HttpError(400, "That person isn't listed on this customer.");
@@ -125,7 +125,12 @@ orders.get("/", async (c) => {
   const where = [deleted ? "o.deleted_at IS NOT NULL" : "o.deleted_at IS NULL"];
   const params: unknown[] = [];
   if (status === "open") {
-    where.push("o.status <> 'complete'");
+    // Finished statuses come from the status list (open: false).
+    const closed = STATUSES.filter((s) => !s.open).map((s) => s.key);
+    if (closed.length) {
+      where.push(`o.status NOT IN (${closed.map(() => "?").join(", ")})`);
+      params.push(...closed);
+    }
   } else if (status) {
     where.push("o.status = ?");
     params.push(status);

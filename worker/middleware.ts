@@ -35,7 +35,7 @@ export const requireOwner: MiddlewareHandler<AppEnv> = async (c, next) => {
 export const sameOriginForChanges: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (c.req.method !== "GET" && c.req.method !== "HEAD") {
     const origin = c.req.header("origin");
-    if (origin && origin !== "null") {
+    if (origin) {
       let host: string | null;
       try {
         host = new URL(origin).host;

@@ -72,6 +72,7 @@ export const deceased = sqliteTable(
     cemetery_name: text("cemetery_name"),
     cemetery_city: text("cemetery_city"),
     cemetery_section_lot: text("cemetery_section_lot"),
+    deleted_at: text("deleted_at"),
   },
   (t) => [index("deceased_customer_idx").on(t.customer_id)],
 );

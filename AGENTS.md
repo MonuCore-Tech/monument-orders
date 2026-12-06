@@ -74,7 +74,9 @@ plain English.
    work per request, no heavy server libraries (no image processing on the
    server).
 8. **Keep `wrangler.jsonc` stable.** The Deploy button writes the shop's
-   database IDs into it; automatic updates stop if a release changes it.
+   database IDs into it, so a shop's copy always differs from the original.
+   If a release changes it, every shop's automatic update stops with
+   "Update needs attention". Change it only when there's no other way.
 9. **No third-party brand names** in the repo. Demo data stays clearly fake
    ("Sample" names, 555-01xx phones, example.com emails).
 10. **Before finishing, run:** `npm test && npm run typecheck && npm run lint`

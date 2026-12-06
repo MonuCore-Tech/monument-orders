@@ -40,6 +40,16 @@ must(spawnSync(npx, ["vite", "build"], { cwd: root, stdio: "inherit", shell: isW
 
 const info = wrangler(["d1", "info", "DB", "--json"], { quiet: true });
 const databaseExists = info.status === 0;
+// Only treat this as a first deploy when Cloudflare clearly says the database
+// doesn't exist. Any other problem (network, login) stops here, so new code
+// never goes live on an old database.
+const infoText = `${info.stdout ?? ""}\n${info.stderr ?? ""}`;
+const clearlyMissing = /not found|couldn't find|could not find|does not exist|no database|database_id/i.test(infoText);
+if (!databaseExists && !clearlyMissing) {
+  process.stdout.write(infoText);
+  console.error("\nCouldn't check the database (see above). Nothing new was published. Try again in a few minutes.");
+  process.exit(1);
+}
 
 if (databaseExists) {
   const tt = wrangler(["d1", "time-travel", "info", "DB", "--json"], { quiet: true });

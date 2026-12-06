@@ -1,3 +1,4 @@
+import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { api, json, shopWithStaff } from "./helpers";
 
@@ -90,5 +91,46 @@ describe("customers", () => {
     expect((await api(`/api/customers/${id}/restore`, { method: "POST", cookie: owner })).status).toBe(200);
     const back = await json<Customer[]>(await api("/api/customers?q=gone", { cookie: staff }));
     expect(back.map((c) => c.name)).toEqual(["Gone Sample"]);
+  });
+
+  it("an out-of-date form can't drop a person; only the owner removes, softly, and every change is logged", async () => {
+    const { staff, owner } = await shopWithStaff();
+    const { id } = await addCustomer(staff, { name: "Stale Sample", deceased: [{ name: "Ann Sample", cemetery_section_lot: "B-12" }] });
+    const order = await json<{ id: string }>(
+      await api("/api/orders", { cookie: staff, body: { customer_id: id, product_type: "Upright", total_cents: 1000 } }),
+    );
+    const before = await json<{ deceased: { id: string }[] }>(await api(`/api/customers/${id}`, { cookie: staff }));
+    const ann = before.deceased[0].id;
+    // Someone else adds a second person...
+    await api(`/api/customers/${id}`, { method: "PATCH", cookie: staff, body: { deceased: [{ name: "Ben Sample" }] } });
+    // ...then an old form saves with only Ann, changing her lot.
+    const res = await api(`/api/customers/${id}`, { method: "PATCH", cookie: staff, body: { deceased: [{ id: ann, cemetery_section_lot: "B-21" }] } });
+    expect(res.status).toBe(200);
+    const after = await json<{ deceased: { id: string; name: string; cemetery_section_lot: string | null }[] }>(
+      await api(`/api/customers/${id}`, { cookie: staff }),
+    );
+    expect(after.deceased.map((d) => [d.name, d.cemetery_section_lot])).toEqual([
+      ["Ann Sample", "B-21"],
+      ["Ben Sample", null],
+    ]);
+    const ben = after.deceased[1].id;
+
+    expect((await api(`/api/customers/${id}`, { method: "PATCH", cookie: staff, body: { remove_deceased: [ben] } })).status).toBe(403);
+    expect((await api(`/api/customers/${id}`, { method: "PATCH", cookie: owner, body: { remove_deceased: [ben] } })).status).toBe(200);
+    const gone = await json<{ deceased: { name: string }[] }>(await api(`/api/customers/${id}`, { cookie: staff }));
+    expect(gone.deceased.map((d) => d.name)).toEqual(["Ann Sample"]);
+    const row = await env.DB.prepare("SELECT deleted_at FROM deceased WHERE id = ?").bind(ben).first<{ deleted_at: string | null }>();
+    expect(row?.deleted_at).toBeTruthy(); // kept in the database
+
+    const page = await json<{ activity: { field: string | null; old_value: string | null; new_value: string | null; note: string | null }[] }>(
+      await api(`/api/orders/${order.id}`, { cookie: staff }),
+    );
+    expect(page.activity).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ field: "deceased", old_value: null, new_value: "Ben Sample" }),
+        expect.objectContaining({ field: "deceased_cemetery_section_lot", old_value: "B-12", new_value: "B-21", note: "Ann Sample" }),
+        expect.objectContaining({ field: "deceased", old_value: "Ben Sample", new_value: null }),
+      ]),
+    );
   });
 });

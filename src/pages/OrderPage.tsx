@@ -23,6 +23,12 @@ const FIELD_LABELS: Record<string, string> = {
   customer_email: "Customer email",
   customer_address: "Customer address",
   customer_notes: "Customer notes",
+  deceased_name: "name",
+  deceased_birth_date: "born",
+  deceased_death_date: "died",
+  deceased_cemetery_name: "cemetery",
+  deceased_cemetery_city: "cemetery city",
+  deceased_cemetery_section_lot: "section/lot",
   amount_cents: "amount",
   paid_on: "date",
   method: "method",
@@ -43,6 +49,10 @@ export function describeActivity(a: ActivityRow): string {
     case "approval":
       return `Cemetery approval: ${change(a.old_value, a.new_value)}`;
     case "field":
+      if (a.field === "deceased") {
+        return a.new_value ? `Added to "In memory of": ${a.new_value}` : `Removed from "In memory of": ${a.old_value}`;
+      }
+      if (a.field?.startsWith("deceased_")) return `${a.note ?? "In memory of"}, ${label}: ${change(a.old_value, a.new_value)}`;
       return `${label}: ${change(a.old_value, a.new_value)}`;
     case "payment":
       return a.field ? `Payment ${label} corrected: ${change(a.old_value, a.new_value)}` : `Payment recorded: ${a.new_value}`;
@@ -74,20 +84,20 @@ function DetailsEditor({ data, onSaved, onCancel }: { data: OrderPageData; onSav
     const f = new FormData(e.currentTarget);
     const total = parseDollars(String(f.get("total") ?? ""));
     if (total === null) return setError("Total price should be a dollar amount, like 2,450.00");
+    const next: Record<string, unknown> = {
+      deceased_id: f.get("deceased_id") || null,
+      order_date: f.get("order_date"),
+      salesperson_id: f.get("salesperson_id") || null,
+      product_type: f.get("product_type"),
+      granite_color: String(f.get("granite_color") ?? "").trim() || null,
+      size: String(f.get("size") ?? "").trim() || null,
+      design_notes: String(f.get("design_notes") ?? "").trim() || null,
+      total_cents: total,
+    };
+    // Send only what changed, so someone else's edit made meanwhile isn't undone.
+    const body = Object.fromEntries(Object.entries(next).filter(([k, v]) => v !== (order[k as keyof typeof order] ?? null)));
     void run(async () => {
-      await api(`/orders/${order.id}`, {
-        method: "PATCH",
-        body: {
-          deceased_id: f.get("deceased_id") || null,
-          order_date: f.get("order_date"),
-          salesperson_id: f.get("salesperson_id") || null,
-          product_type: f.get("product_type"),
-          granite_color: f.get("granite_color"),
-          size: f.get("size"),
-          design_notes: f.get("design_notes"),
-          total_cents: total,
-        },
-      });
+      if (Object.keys(body).length) await api(`/orders/${order.id}`, { method: "PATCH", body });
       onSaved();
     });
   }
