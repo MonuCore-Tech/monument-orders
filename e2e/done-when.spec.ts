@@ -60,9 +60,17 @@ test("done when: setup, customer, order through every status, paid to $0, staff 
   await expect(page.getByRole("heading", { name: "Mary Sample" })).toBeVisible();
   await expect(page.getByText("Hillside Cemetery")).toBeVisible();
 
+  // Edit the customer: change the phone and the section/lot.
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("Phone").fill("(555) 010-1299");
+  await page.locator("fieldset.person").first().getByLabel("Section / lot").fill("B-21");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("link", { name: "(555) 010-1299" })).toBeVisible();
+  await expect(page.getByText("Section/lot B-21")).toBeVisible();
+
   // Phone search ignores punctuation.
   await page.goto("/customers");
-  await page.getByLabel("Search customers").fill("555.010.1234");
+  await page.getByLabel("Search customers").fill("555.010.1299");
   await expect(page.getByRole("link", { name: /Mary Sample/ })).toBeVisible();
   await page.getByRole("link", { name: /Mary Sample/ }).click();
 
@@ -103,6 +111,13 @@ test("done when: setup, customer, order through every status, paid to $0, staff 
   for (const label of ["Design", "Proof Sent", "Proof Approved", "Stone Ordered", "In Production", "Ready to Set", "Installed", "Complete"]) {
     await expect(page.locator(".activity")).toContainText(`→ ${label}`);
   }
+
+  // Edit order details: only the changed field is saved and logged.
+  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByLabel("Granite color").fill("India Red");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.locator(".activity li").first()).toContainText("Granite color: Jet Black → India Red");
+  await expect(page.locator(".activity")).not.toContainText("Total price:");
 
   // 5. $1,000 deposit, then the rest.
   await page.getByLabel("Amount").fill("1,000");
