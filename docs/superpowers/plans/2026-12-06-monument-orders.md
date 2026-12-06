@@ -15,7 +15,7 @@
 - No Docker anywhere (code, docs, scripts, suggestions).
 - No Next.js, no Prisma.
 - Must fit Cloudflare's free plan: Worker bundle under 3 MB compressed; keep per-request CPU small (no heavy libraries on the server).
-- No third-party brand names in the repo (no MonuCore, Gifford, or other monument software names). snickurz.com link allowed in README only.
+- No third-party brand names in the repo (none of the owner's other business or product names, and no other monument software names). snickurz.com link allowed in README only.
 - MIT license. Demo data clearly fake: "Sample" surnames, 555-01xx phone numbers, example.com emails.
 - Money stored as integer cents. Never floats.
 - Shop language in every UI string: "Balance Due", "Proof Sent", "Ready to Set". Never "record", "entity", "sync", "CRUD".
@@ -228,7 +228,7 @@
 - [ ] Step 1: Test: setup with the code `npm start` printed (read from `.dev.vars` written on first run; no env override) → owner logged in; add customer with deceased and cemetery; create order; move through all 9 statuses from the orders-list dropdown and the order page; record $1,000 deposit and final payment for the rest; see "Paid in full" and $0.00; add staff; log in as staff; `/users` not in nav and direct visit shows "Only the owner can manage users"; phone viewport 375px run of the dashboard has no horizontal scroll.
 - [ ] Step 2: Time a fresh local install (`git clone` → `npm install` → `npm start` → logged in) and record the time in the PR. Must be under 5 minutes.
 - [ ] Step 3: Run everything: `npm test`, `npm run test:e2e`, `npm run typecheck`, `npm run lint`, `npm run build`, dry-run deploy size check. Record exact results.
-- [ ] Step 4: Grep the repo for `docker`, `Docker`, `MonuCore`, `Gifford`, `prisma`, `next` (as a dependency) → none (except "next" in ordinary words).
+- [ ] Step 4: Grep the repo for `docker`, `Docker`, the owner's other business and product names, `prisma`, `next` (as a dependency) → none (except "next" in ordinary words).
 - [ ] Step 5: Commit `test: end-to-end done-when run`.
 
 **Deferred until Nick provides access (not part of the autonomous run):** pushing to GitHub, the throwaway cloud test deploy to Nick's Cloudflare account (repeat the PBKDF2 timing there; `wrangler dev` doesn't enforce the free plan's CPU limit), and testing the Deploy button after the repo is public.

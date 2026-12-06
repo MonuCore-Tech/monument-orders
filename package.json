@@ -50,5 +50,12 @@
     "vite": "^8.4.1",
     "vitest": "~4.1.12",
     "wrangler": "^4.171.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "SETUP_CODE": {
+        "description": "Make up a code (for example maple-granite-river-42) and write it down. You need it to set up your shop the first time, and to reset the Owner password if it is ever forgotten."
+      }
+    }
   }
 }

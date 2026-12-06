@@ -40,8 +40,8 @@ the same code.
   beyond GitHub + Cloudflare.
 - An install that needs the owner to paste secrets or keys between services.
 - Losing a shop's data on a redeploy or update.
-- Any third-party brand or product name in the public repo (MonuCore,
-  Gifford, competitor software). A link to snickurz.com in the README is
+- Any third-party brand or product name in the public repo (the owner's
+  other businesses and products, competitor software). A link to snickurz.com in the README is
   fine.
 
 ## Constraints
