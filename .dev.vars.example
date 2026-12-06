@@ -1,0 +1,5 @@
+# SETUP_CODE: a code you make up, at least 12 characters
+# (for example: maple-granite-river-42).
+# You need it once, to set up your shop the first time, and again only if the
+# Owner forgets their password. Write it down somewhere safe.
+SETUP_CODE=

@@ -1,0 +1,32 @@
+// Cloudflare settings for Monument Orders.
+// The Deploy to Cloudflare button creates the database and file storage and
+// writes their IDs into the shop's copy of this file. Automatic updates keep
+// the shop's copy; if a new version also changes this file, the update stops
+// and asks a person ("Update needs attention") instead of guessing.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "monument-orders",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "assets": {
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "monument-orders-db",
+      "migrations_dir": "drizzle"
+    }
+  ],
+  // Attachments (proofs, photos, signed forms) live in Workers KV, which is on
+  // every free Cloudflare account. (R2 needs a separate checkout step; see
+  // docs/notes/storage.md.)
+  "kv_namespaces": [
+    {
+      "binding": "FILES"
+    }
+  ]
+}
