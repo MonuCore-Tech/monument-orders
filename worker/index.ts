@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import versionInfo from "../version.json";
 import { HttpError, sameOriginForChanges } from "./middleware";
+import { attachments as attachmentsRoutes, orderAttachments } from "./routes/attachments";
 import authRoutes from "./routes/auth";
 import customersRoutes from "./routes/customers";
 import ordersRoutes, { payments as paymentsRoutes } from "./routes/orders";
@@ -22,6 +23,8 @@ api.route("/", authRoutes);
 api.route("/users", usersRoutes);
 api.route("/customers", customersRoutes);
 api.route("/orders", ordersRoutes);
+api.route("/orders", orderAttachments);
+api.route("/attachments", attachmentsRoutes);
 api.route("/payments", paymentsRoutes);
 
 api.notFound((c) => c.json({ error: "Not found." }, 404));

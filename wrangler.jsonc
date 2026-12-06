@@ -1,7 +1,7 @@
 // Cloudflare settings for Monument Orders.
-// Keep the names below as they are: Cloudflare finds (or creates) the database
-// and file storage by name, so no account-specific IDs live in this file and
-// automatic updates never have to touch it.
+// The Deploy to Cloudflare button creates the database and file storage and
+// writes their IDs into the shop's copy of this file. Automatic updates never
+// overwrite this file, so those IDs are kept.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "monument-orders",
@@ -20,10 +20,12 @@
       "migrations_dir": "drizzle"
     }
   ],
-  "r2_buckets": [
+  // Attachments (proofs, photos, signed forms) live in Workers KV, which is on
+  // every free Cloudflare account. (R2 needs a separate checkout step; see
+  // docs/notes/storage.md.)
+  "kv_namespaces": [
     {
-      "binding": "FILES",
-      "bucket_name": "monument-orders-files"
+      "binding": "FILES"
     }
   ]
 }

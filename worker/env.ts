@@ -1,6 +1,7 @@
 export type Env = {
   DB: D1Database;
-  FILES: R2Bucket;
+  /** Attachment storage (Workers KV). */
+  FILES: KVNamespace;
   SETUP_CODE: string;
   ASSETS: Fetcher;
 };

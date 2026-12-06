@@ -73,8 +73,15 @@ Next.js on Workers usually exceeds the free plan's 3 MB app-size cap, so:
 a React single-page app built with Vite (TypeScript), served as Workers
 static assets (free, doesn't count toward the size cap), plus a small API
 in the same Worker using Hono. Drizzle ORM on D1 (SQLite dialect). Files in
-R2. One Worker, one deploy, via the Cloudflare Vite plugin. Styling is the
+Workers KV (see "Attachment storage" below). One Worker, one deploy, via the Cloudflare Vite plugin. Styling is the
 builder's choice. No Next.js, no Prisma.
+
+**Attachment storage (builder, 2026-12-06, from the Task 6 check).** R2 needs
+a separate "checkout flow" to subscribe, which can ask for a payment card even
+on the free tier. That breaks "no paid service, no extra steps", so
+attachments are stored in Workers KV (25 MiB per file, 1,000 writes a day
+free; uploads stay capped at 20 MB). Findings in `docs/notes/storage.md`.
+Wherever this spec says R2 for attachments, read KV.
 
 **Cloud install.** "Deploy to Cloudflare" button in the README. It copies the
 repo into the shop's GitHub account (a standalone copy, not a fork), creates
