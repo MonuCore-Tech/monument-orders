@@ -3,6 +3,7 @@ import versionInfo from "../version.json";
 import { HttpError, sameOriginForChanges } from "./middleware";
 import { attachments as attachmentsRoutes, orderAttachments } from "./routes/attachments";
 import authRoutes from "./routes/auth";
+import backupRoutes from "./routes/backup";
 import customersRoutes from "./routes/customers";
 import dashboardRoutes from "./routes/dashboard";
 import ordersRoutes, { payments as paymentsRoutes } from "./routes/orders";
@@ -28,6 +29,7 @@ api.route("/orders", orderAttachments);
 api.route("/attachments", attachmentsRoutes);
 api.route("/payments", paymentsRoutes);
 api.route("/dashboard", dashboardRoutes);
+api.route("/", backupRoutes);
 
 api.notFound((c) => c.json({ error: "Not found." }, 404));
 api.onError((err, c) => {
