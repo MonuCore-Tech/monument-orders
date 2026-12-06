@@ -1,3 +1,4 @@
+import { version as CURRENT } from "../version.json";
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { BACKUP_TABLES, backupFilename, buildBackupZip, readBackupZip, type BackupData } from "../shared/backup";
@@ -75,7 +76,7 @@ describe("backup and restore", () => {
     zip = await downloadBackup(owner);
     const { data, files } = readBackupZip(zip);
     expect(data.format).toBe(1);
-    expect(data.version).toBe("0.1.0");
+    expect(data.version).toBe(CURRENT);
     expect(Object.keys(data.tables).sort()).toEqual([...BACKUP_TABLES].sort());
     expect(data.tables).not.toHaveProperty("sessions");
     expect(data.tables).not.toHaveProperty("login_attempts");

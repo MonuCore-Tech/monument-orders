@@ -1,3 +1,4 @@
+import { version as CURRENT } from "../version.json";
 import { env, SELF } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, json, shopWithStaff } from "./helpers";
@@ -37,7 +38,7 @@ describe("version check", () => {
     const { owner } = await shopWithStaff();
     const spy = mockGitHub(() => Response.json({ tag_name: "v0.2.0", body: "Adds a vase color field." }));
     const v = await json<Version>(await api("/api/version", { cookie: owner }));
-    expect(v).toMatchObject({ current: "0.1.0", latest: "0.2.0", latestNotes: "Adds a vase color field.", updateAvailable: true, needsAttention: false });
+    expect(v).toMatchObject({ current: CURRENT, latest: "0.2.0", latestNotes: "Adds a vase color field.", updateAvailable: true, needsAttention: false });
     expect(v.actionsUrl).toBeNull(); // the shop's own repo isn't known to the app
     // cached: a second call doesn't ask GitHub again
     await api("/api/version", { cookie: owner });
@@ -47,9 +48,9 @@ describe("version check", () => {
   it("says nothing when already on the latest version", async () => {
     const { owner } = await shopWithStaff();
     await clearCache();
-    mockGitHub(() => Response.json({ tag_name: "v0.1.0", body: "" }));
+    mockGitHub(() => Response.json({ tag_name: `v${CURRENT}`, body: "" }));
     const v = await json<Version>(await api("/api/version", { cookie: owner }));
-    expect(v).toMatchObject({ latest: "0.1.0", updateAvailable: false });
+    expect(v).toMatchObject({ latest: CURRENT, updateAvailable: false });
   });
 
   it("stays quiet when GitHub can't be reached", async () => {
@@ -60,7 +61,7 @@ describe("version check", () => {
     });
     const res = await api("/api/version", { cookie: owner });
     expect(res.status).toBe(200);
-    expect(await json<Version>(res)).toMatchObject({ current: "0.1.0", latest: null, updateAvailable: false });
+    expect(await json<Version>(res)).toMatchObject({ current: CURRENT, latest: null, updateAvailable: false });
   });
 
   it("flags an update that has waited more than 2 days as needing attention", async () => {
@@ -77,10 +78,10 @@ describe("version check", () => {
 
   it("says 'Updated to' once after the version changes", async () => {
     const { owner } = await shopWithStaff();
-    mockGitHub(() => Response.json({ tag_name: "v0.1.0", body: "" }));
+    mockGitHub(() => Response.json({ tag_name: `v${CURRENT}`, body: "" }));
     await env.DB.prepare("INSERT OR REPLACE INTO kv (key, value, updated_at) VALUES ('seen-version', '0.0.9', ?)").bind(new Date().toISOString()).run();
     const first = await json<Version>(await api("/api/version", { cookie: owner }));
-    expect(first.justUpdatedTo).toBe("0.1.0");
+    expect(first.justUpdatedTo).toBe(CURRENT);
     const second = await json<Version>(await api("/api/version", { cookie: owner }));
     expect(second.justUpdatedTo).toBeNull();
   });
@@ -96,7 +97,7 @@ function mockGitHubFiles(found: boolean) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (url.startsWith("https://raw.githubusercontent.com/")) return new Response(found ? "name: Auto update" : "404: Not Found", { status: found ? 200 : 404 });
-    if (url.startsWith("https://api.github.com/")) return Response.json({ tag_name: "v0.1.0", body: "" });
+    if (url.startsWith("https://api.github.com/")) return Response.json({ tag_name: `v${CURRENT}`, body: "" });
     return realFetch(input, init);
   });
 }
