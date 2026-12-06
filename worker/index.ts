@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import versionInfo from "../version.json";
 import { HttpError, sameOriginForChanges } from "./middleware";
 import authRoutes from "./routes/auth";
+import customersRoutes from "./routes/customers";
+import ordersRoutes, { payments as paymentsRoutes } from "./routes/orders";
 import usersRoutes from "./routes/users";
 import type { AppEnv } from "./types";
 
@@ -18,6 +20,9 @@ api.use("*", async (c, next) => {
 api.get("/health", (c) => c.json({ ok: true, version: versionInfo.version }));
 api.route("/", authRoutes);
 api.route("/users", usersRoutes);
+api.route("/customers", customersRoutes);
+api.route("/orders", ordersRoutes);
+api.route("/payments", paymentsRoutes);
 
 api.notFound((c) => c.json({ error: "Not found." }, 404));
 api.onError((err, c) => {
