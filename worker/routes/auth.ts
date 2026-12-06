@@ -170,4 +170,10 @@ auth.get("/me", requireUser, async (c) => {
   return c.json({ ...user, shop: shop ?? { name: "", timezone: "UTC" } });
 });
 
+/** Names of active users, for the salesperson picker. Open to staff; no emails or roles. */
+auth.get("/people", requireUser, async (c) => {
+  const { results } = await c.env.DB.prepare("SELECT id, name FROM users WHERE disabled = 0 ORDER BY name COLLATE NOCASE").all();
+  return c.json(results);
+});
+
 export default auth;

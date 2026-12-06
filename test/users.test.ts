@@ -60,3 +60,15 @@ describe("users and roles", () => {
     await login(STAFF.email, "new-staff-pass");
   });
 });
+
+describe("people list for the salesperson picker", () => {
+  it("any logged-in user gets names of active users only, nothing else", async () => {
+    await shopWithStaff();
+    const staff = await login(STAFF.email, "new-staff-pass");
+    const res = await api("/api/people", { cookie: staff });
+    expect(res.status).toBe(200);
+    const people = await json<Record<string, unknown>[]>(res);
+    expect(people.map((p) => Object.keys(p).sort())).toEqual([["id", "name"], ["id", "name"]]);
+    expect((await api("/api/people")).status).toBe(401);
+  });
+});
