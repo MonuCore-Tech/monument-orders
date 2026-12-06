@@ -4,6 +4,7 @@ import { HttpError, sameOriginForChanges } from "./middleware";
 import { attachments as attachmentsRoutes, orderAttachments } from "./routes/attachments";
 import authRoutes from "./routes/auth";
 import customersRoutes from "./routes/customers";
+import dashboardRoutes from "./routes/dashboard";
 import ordersRoutes, { payments as paymentsRoutes } from "./routes/orders";
 import usersRoutes from "./routes/users";
 import type { AppEnv } from "./types";
@@ -26,6 +27,7 @@ api.route("/orders", ordersRoutes);
 api.route("/orders", orderAttachments);
 api.route("/attachments", attachmentsRoutes);
 api.route("/payments", paymentsRoutes);
+api.route("/dashboard", dashboardRoutes);
 
 api.notFound((c) => c.json({ error: "Not found." }, 404));
 api.onError((err, c) => {
