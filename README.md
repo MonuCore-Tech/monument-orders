@@ -46,10 +46,14 @@ before? Follow [docs/SETUP-YOUR-STACK.md](docs/SETUP-YOUR-STACK.md) step by step
 5. Open the web address it shows you (it ends in `.workers.dev`). You'll see
    **Set up your shop** (see [First login](#first-login)).
 
-The button makes your own copy of the app on GitHub, creates the app, its
-database and its file storage on your Cloudflare account, and sets up
-automatic updates. Everything stays inside Cloudflare's free plan for a shop
-this size.
+6. After you log in, the dashboard shows **Turn on automatic updates**.
+   Paste the address of your copy on GitHub, press the button, and press
+   **Commit changes** on the GitHub page that opens. One minute, once.
+
+The button makes your own copy of the app on GitHub and creates the app, its
+database and its file storage on your Cloudflare account. It leaves out the
+small file that checks for updates each day, which is why step 6 adds it.
+Everything stays inside Cloudflare's free plan for a shop this size.
 
 ## Run it on one shop computer
 
@@ -135,7 +139,9 @@ logs in again afterwards, using the logins from the backup.
 
 ## Updates
 
-**Online installs update themselves.** Once a day, your copy on GitHub checks
+**Online installs update themselves** once automatic updates are turned on
+(the dashboard walks the Owner through it right after the first login). Once a
+day, your copy on GitHub checks
 for a new version of Monument Orders and brings it in. Cloudflare then
 republishes the app by itself. Your own changes (like an edited status list)
 are kept. When a new version is out or was just installed, the Owner sees a
