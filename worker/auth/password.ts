@@ -1,14 +1,16 @@
 // Password hashing with PBKDF2-SHA256 from Web Crypto (built into Workers).
 //
 // Cloudflare Workers allow at most 100,000 PBKDF2 iterations, and the free plan
-// allows only a little processing time per request. Measured 2026-12-06 in
-// Cloudflare's local runtime (`wrangler dev`, Apple Silicon): 100,000
-// iterations take 5-7 ms per hash, under the ~8 ms target. Re-measure on a real
-// Cloudflare deploy; if logins hit the CPU limit, lower this number. Each hash
-// stores its own iteration count, and logins re-hash with the current number,
-// so changing it later is safe.
+// allows about 10 ms of processing time per request. Measured 2026-12-06 on a
+// real Cloudflare deploy (not `wrangler dev`, which enforces no limit): a login
+// at 100,000 iterations used 20-32 ms of CPU, over the free-plan limit, while
+// non-login requests use 1-7 ms. At 25,000 a login measured 6-17 ms (median 12),
+// and 15,000 was no better (4-15 ms): the rest of a login (session write,
+// database) dominates, so going lower would weaken passwords for no gain.
+// Each hash stores its own iteration count, and logins re-hash with the current
+// number, so changing it later is safe.
 // Guessing attacks are slowed mainly by the login lockout (10 tries, 15 minutes).
-export const PBKDF2_ITERATIONS = 100_000;
+export const PBKDF2_ITERATIONS = 25_000;
 
 const encoder = new TextEncoder();
 

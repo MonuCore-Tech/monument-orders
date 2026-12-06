@@ -89,5 +89,6 @@ plain English.
   works. To change dependencies, use `npx npm@11 install <pkg>` so the lockfile
   is resolved, then confirm plain `npm install` still works.
 - Passwords: PBKDF2-SHA256, iterations in `worker/auth/password.ts`
-  (100,000 is the Workers maximum). Each hash stores its own count; logins
+  (25,000, sized to fit the free plan's ~10 ms CPU limit; 100,000 is the Workers
+  maximum but measured 20-32 ms per login). Each hash stores its own count; logins
   re-hash when it changes.
