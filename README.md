@@ -34,7 +34,7 @@ before? Follow [docs/SETUP-YOUR-STACK.md](docs/SETUP-YOUR-STACK.md) step by step
 
 1. Press this button:
 
-   [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/OWNER/monument-orders)
+   [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/MonuCore-Tech/monument-orders)
 
 2. Log in to Cloudflare and connect your GitHub account when it asks.
 3. It shows a box called **SETUP_CODE**. Make up a code of at least 12
