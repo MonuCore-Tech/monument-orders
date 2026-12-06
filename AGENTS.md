@@ -91,4 +91,4 @@ plain English.
 - Passwords: PBKDF2-SHA256, iterations in `worker/auth/password.ts`
   (25,000, sized to fit the free plan's ~10 ms CPU limit; 100,000 is the Workers
   maximum but measured 20-32 ms per login). Each hash stores its own count; logins
-  re-hash when it changes.
+  upgrade weaker hashes and never weaken stronger ones.

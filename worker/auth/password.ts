@@ -7,8 +7,9 @@
 // non-login requests use 1-7 ms. At 25,000 a login measured 6-17 ms (median 12),
 // and 15,000 was no better (4-15 ms): the rest of a login (session write,
 // database) dominates, so going lower would weaken passwords for no gain.
-// Each hash stores its own iteration count, and logins re-hash with the current
-// number, so changing it later is safe.
+// Each hash stores its own iteration count. Logins upgrade a hash that is
+// weaker than this number, never weaken a stronger one, so raising it later is
+// safe (lowering it only affects new passwords).
 // Guessing attacks are slowed mainly by the login lockout (10 tries, 15 minutes).
 export const PBKDF2_ITERATIONS = 25_000;
 

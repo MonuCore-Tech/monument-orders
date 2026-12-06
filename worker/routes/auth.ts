@@ -121,7 +121,8 @@ auth.post("/login", async (c) => {
   }
 
   const writes = [clearFailures(db, email)];
-  if (user.password_iterations !== PBKDF2_ITERATIONS) {
+  // Only upgrade weaker hashes; never weaken a stronger stored one.
+  if (user.password_iterations < PBKDF2_ITERATIONS) {
     const h = await hashPassword(password);
     writes.push(
       db

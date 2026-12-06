@@ -122,6 +122,17 @@ describe("login lockout", () => {
     const row = await env.DB.prepare("SELECT password_iterations AS n FROM users WHERE email = ?").bind(OWNER.email).first<{ n: number }>();
     expect(row?.n).toBe(PBKDF2_ITERATIONS);
   });
+
+  it("never weakens a stronger stored password at login", async () => {
+    const strong = PBKDF2_ITERATIONS * 2;
+    const h = await hashPassword("brand-new-pass", strong);
+    await env.DB.prepare("UPDATE users SET password_iterations = ?, password_hash = ?, password_salt = ? WHERE email = ?")
+      .bind(strong, h.hash, h.salt, OWNER.email)
+      .run();
+    expect((await api("/api/login", { body: { email: OWNER.email, password: "brand-new-pass" } })).status).toBe(200);
+    const row = await env.DB.prepare("SELECT password_iterations AS n FROM users WHERE email = ?").bind(OWNER.email).first<{ n: number }>();
+    expect(row?.n).toBe(strong);
+  });
 });
 
 describe("requests from other websites", () => {
